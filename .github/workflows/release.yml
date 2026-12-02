@@ -46,13 +46,10 @@ jobs:
           chmod +x build_arm64.sh
           ./build_arm64.sh
 
-      - name: Package ZIP and DMG
+      - name: Package DMG
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
-          ZIP_NAME="VBoard-${VERSION}-arm64.zip"
           DMG_NAME="VBoard-${VERSION}-arm64.dmg"
-
-          ditto -c -k --sequesterRsrc --keepParent "Release/VBoard.app" "Release/${ZIP_NAME}"
 
           STAGE_DIR="$(mktemp -d)"
           cp -R "Release/VBoard.app" "${STAGE_DIR}/VBoard.app"
@@ -65,8 +62,7 @@ jobs:
             "Release/${DMG_NAME}"
           rm -rf "$STAGE_DIR"
 
-          (cd Release && shasum -a 256 "${DMG_NAME}" "${ZIP_NAME}" > SHA256SUMS.txt)
-          cat Release/SHA256SUMS.txt
+          shasum -a 256 "Release/${DMG_NAME}"
 
       - name: Create Release Notes
         run: |
@@ -77,7 +73,7 @@ jobs:
           Bộ gõ tiếng Việt tối giản (Core Telex + Unicode) cho macOS 14+ (`arm64`).
 
           ### Cài đặt
-          1. Tải \`VBoard-${VERSION}-arm64.dmg\` (hoặc \`.zip\`) và kéo \`VBoard.app\` vào **Applications**.
+          1. Tải \`VBoard-${VERSION}-arm64.dmg\`, mở file và kéo \`VBoard.app\` vào **Applications**.
           2. Vì bản build sử dụng ad-hoc signing (chưa Notarize với Apple), lần đầu mở có thể cần chạy lệnh sau trong Terminal để bỏ quarantine:
              \`\`\`bash
              xattr -cr /Applications/VBoard.app
@@ -91,18 +87,14 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           VERSION="${{ steps.meta.outputs.version }}"
-          ZIP_NAME="Release/VBoard-${VERSION}-arm64.zip"
           DMG_NAME="Release/VBoard-${VERSION}-arm64.dmg"
-          CHECKSUMS="Release/SHA256SUMS.txt"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$DMG_NAME" "$ZIP_NAME" "$CHECKSUMS" --clobber
+            gh release upload "$TAG" "$DMG_NAME" --clobber
             gh release edit "$TAG" --title "VBoard ${TAG}" --notes-file Release/release_notes.md
           else
             gh release create "$TAG" \
               "$DMG_NAME" \
-              "$ZIP_NAME" \
-              "$CHECKSUMS" \
               --title "VBoard ${TAG}" \
               --notes-file Release/release_notes.md
           fi
