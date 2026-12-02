@@ -14,6 +14,16 @@ Bộ gõ tiếng Việt tối giản cho **macOS Apple Silicon (`arm64`)**, đư
 - **Tương thích tốt các app macOS**: Chrome/Safari/Firefox/Arc address bar, Spotlight/Raycast, Terminal/iTerm/Ghostty/VS Code, JetBrains, Google Docs/Sheets.
 - **Khởi động cùng macOS** (`SMAppService`).
 
+## Tải về & Cài đặt nhanh (macOS Apple Silicon `arm64`)
+
+- Tải trực tiếp file cài đặt: [`Release/VBoard-1.0.0-arm64.dmg`](Release/VBoard-1.0.0-arm64.dmg)
+- Mở file `.dmg` và kéo `VBoard.app` vào thư mục **Applications**.
+- Vì bản build dùng ad-hoc signing (chưa Notarize với Apple), lần đầu mở hãy chạy lệnh sau trong Terminal để gỡ quarantine:
+  ```bash
+  xattr -cr /Applications/VBoard.app
+  ```
+- Mở **VBoard**, vào **System Settings → Privacy & Security → Accessibility** và bật quyền cho **VBoard**.
+
 ## Build & Test (không cần Xcode.app)
 
 Yêu cầu: macOS 14+ (`arm64`) và Apple Command Line Tools (`xcode-select --install`).
