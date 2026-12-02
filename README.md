@@ -1,10 +1,10 @@
-# VBoard (Core Telex + Unicode · macOS arm64)
+# VBoard (Telex & VNI · Unicode · macOS arm64)
 
 Bộ gõ tiếng Việt tối giản cho **macOS Apple Silicon (`arm64`)**, được rút gọn từ mã nguồn XKey để chỉ giữ lại phần lõi gọn nhẹ, 0 dependency ngoài, và build trực tiếp bằng **Command Line Tools** (không cần cài Xcode.app).
 
 ## Tính năng giữ lại
 
-- **Kiểu gõ**: Telex chuẩn (`aa→â`, `aw→ă`, `ee→ê`, `oo→ô`, `ow→ơ`, `uw→ư`, `dd→đ`, `[`/`]` → `ơ`/`ư`, `s/f/r/x/j/z`, bỏ dấu tự do).
+- **Kiểu gõ**: **Telex** (`aa→â`, `aw→ă`, `ee→ê`, `oo→ô`, `ow→ơ`, `uw→ư`, `dd→đ`, `[`/`]` → `ơ`/`ư`, `s/f/r/x/j/z`, bỏ dấu tự do) và **VNI** (`1–5` dấu thanh, `6` `â/ê/ô`, `7` `ơ/ư`, `8` `ă`, `9` `đ`, `0` xoá dấu) — chuyển nhanh 1 click trên Menu Bar.
 - **Bảng mã**: Unicode dựng sẵn (UTF-8 NFC).
 - **Bỏ dấu kiểu mới / kiểu cũ**: `oà, uý` hoặc `òa, úy`.
 - **Tự khôi phục từ tiếng Anh / sai chính tả**: tự giữ nguyên các từ tiếng Anh phổ biến (`windows`, `software`, `swift`, `import`, `browser`...).

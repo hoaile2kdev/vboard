@@ -11,10 +11,17 @@ import Testing
 
 private final class ScreenSimulator {
     let engine = VNEngine()
+    let inputMethod: InputMethod
     var screen = ""
 
-    init(modernStyle: Bool = true, restoreIfWrongSpelling: Bool = true) {
+    init(
+        inputMethod: InputMethod = .telex,
+        modernStyle: Bool = true,
+        restoreIfWrongSpelling: Bool = true
+    ) {
+        self.inputMethod = inputMethod
         engine.updateSettings(VNEngine.EngineSettings(
+            inputMethod: inputMethod,
             modernStyle: modernStyle,
             restoreIfWrongSpelling: restoreIfWrongSpelling
         ))
@@ -36,7 +43,8 @@ private final class ScreenSimulator {
                 }
                 continue
             }
-            guard let keyCode = KeyCodeToCharacter.keyCode(forCharacter: char) else {
+            guard VNEngine.isVietnameseSpecialKey(character: char, inputMethod: inputMethod),
+                  let keyCode = KeyCodeToCharacter.keyCode(forCharacter: char) else {
                 engine.reset()
                 screen.append(char)
                 continue
@@ -202,6 +210,7 @@ struct TelexUnicodeEngineTests {
 
         let store = PreferencesStore(defaults: defaults)
         var prefs = Preferences()
+        prefs.inputMethod = .vni
         prefs.toggleHotkey = Hotkey(keyCode: 0x31, modifiers: [.control])
         prefs.modernStyle = false
         prefs.excludedApps = [ExcludedApp(bundleIdentifier: "com.apple.Terminal", appName: "Terminal")]
@@ -209,8 +218,86 @@ struct TelexUnicodeEngineTests {
 
         let loaded = store.load()
         #expect(loaded == prefs)
+        #expect(loaded.inputMethod == .vni)
         #expect(loaded.toggleHotkey.displayString == "⌃Space")
         #expect(Hotkey(keyCode: 0, modifiers: [.control, .shift], isModifierOnly: true).displayString == "⌃⇧")
         #expect(Hotkey(keyCode: 0, modifiers: [.function], isModifierOnly: true).displayString == "Fn")
+
+        // Backward compatibility: legacy JSON without inputMethod defaults to .telex
+        let legacyJSON = #"{"vietnameseEnabled":true,"modernStyle":false}"#.data(using: .utf8)!
+        let legacyLoaded = try! JSONDecoder().decode(Preferences.self, from: legacyJSON)
+        #expect(legacyLoaded.inputMethod == .telex)
+        #expect(legacyLoaded.modernStyle == false)
+    }
+
+    @Test("Basic VNI diacritics and tones")
+    func basicVNITyping() {
+        let cases: [(String, String)] = [
+            ("tie61ng ", "tiếng "),
+            ("Vie65t Nam ", "Việt Nam "),
+            ("d9u7o7ng2 ", "đường "),
+            ("ngu7o7i2 ", "người "),
+            ("khuya ", "khuya "),
+            ("tu7o7ng ", "tương "),
+            ("ba8n2 ", "bằn "),
+            ("D9i ", "Đi "),
+            ("xin chao2 the61 gio7i1 ", "xin chào thế giới "),
+            ("ho5c sinh ", "học sinh "),
+            ("cu4ng ", "cũng "),
+            ("nguye64n ", "nguyễn "),
+            ("thuy3 ", "thuỷ ")
+        ]
+        for (input, expected) in cases {
+            let sim = ScreenSimulator(inputMethod: .vni, modernStyle: true)
+            #expect(sim.type(input) == expected, "VNI input '\(input)' expected '\(expected)'")
+        }
+    }
+
+    @Test("VNI modern vs classic tone placement and brackets literal")
+    func vniToneAndBrackets() {
+        let modern = ScreenSimulator(inputMethod: .vni, modernStyle: true)
+        #expect(modern.type("hoa2 ") == "hoà ")
+
+        let modern2 = ScreenSimulator(inputMethod: .vni, modernStyle: true)
+        #expect(modern2.type("tuy1 ") == "tuý ")
+
+        let classic = ScreenSimulator(inputMethod: .vni, modernStyle: false)
+        #expect(classic.type("hoa2 ") == "hòa ")
+
+        let classic2 = ScreenSimulator(inputMethod: .vni, modernStyle: false)
+        #expect(classic2.type("tuy1 ") == "túy ")
+
+        let brackets = ScreenSimulator(inputMethod: .vni)
+        #expect(brackets.type("[a] ") == "[a] ")
+    }
+
+    @Test("VNI tone removal with 0, double-digit undo, and English restore")
+    func vniUndoAndEnglishRestore() {
+        let simZero = ScreenSimulator(inputMethod: .vni)
+        #expect(simZero.type("tie61ng0 ") == "tiêng ")
+
+        let simDouble1 = ScreenSimulator(inputMethod: .vni)
+        #expect(simDouble1.type("a11 ") == "a1 ")
+
+        let simDouble9 = ScreenSimulator(inputMethod: .vni)
+        #expect(simDouble9.type("d99 ") == "d9 ")
+
+        let simEnglish = ScreenSimulator(inputMethod: .vni, restoreIfWrongSpelling: true)
+        #expect(simEnglish.type("windows software swift ") == "windows software swift ")
+
+        let simEscUndo = ScreenSimulator(inputMethod: .vni)
+        #expect(simEscUndo.type("tie61ng") == "tiếng")
+        #expect(simEscUndo.undo() == true)
+        #expect(simEscUndo.screen == "tie61ng")
+
+        let simEscUndoW = ScreenSimulator(inputMethod: .vni)
+        #expect(simEscUndoW.type("ngu7o7i2") == "người")
+        #expect(simEscUndoW.undo() == true)
+        #expect(simEscUndoW.screen == "ngu7o7i2")
+
+        let simEscUndoA8 = ScreenSimulator(inputMethod: .vni)
+        #expect(simEscUndoA8.type("ba8n2") == "bằn")
+        #expect(simEscUndoA8.undo() == true)
+        #expect(simEscUndoA8.screen == "ba8n2")
     }
 }

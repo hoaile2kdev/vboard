@@ -101,8 +101,21 @@ public struct Hotkey: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+public enum InputMethod: String, Codable, CaseIterable, Sendable {
+    case telex
+    case vni
+
+    public var displayName: String {
+        switch self {
+        case .telex: return "Telex"
+        case .vni: return "VNI"
+        }
+    }
+}
+
 public struct Preferences: Codable, Equatable, Sendable {
     public var vietnameseEnabled: Bool = true
+    public var inputMethod: InputMethod = .telex
     public var toggleHotkey: Hotkey = .defaultToggle
     public var modernStyle: Bool = true               // oà/uý vs òa/úy
     public var restoreIfWrongSpelling: Bool = true    // Auto-restore English / invalid Vietnamese words
@@ -112,6 +125,19 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var excludedApps: [ExcludedApp] = []
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        vietnameseEnabled = try c.decodeIfPresent(Bool.self, forKey: .vietnameseEnabled) ?? true
+        inputMethod = try c.decodeIfPresent(InputMethod.self, forKey: .inputMethod) ?? .telex
+        toggleHotkey = try c.decodeIfPresent(Hotkey.self, forKey: .toggleHotkey) ?? .defaultToggle
+        modernStyle = try c.decodeIfPresent(Bool.self, forKey: .modernStyle) ?? true
+        restoreIfWrongSpelling = try c.decodeIfPresent(Bool.self, forKey: .restoreIfWrongSpelling) ?? true
+        undoTypingEnabled = try c.decodeIfPresent(Bool.self, forKey: .undoTypingEnabled) ?? true
+        statusBarClickToToggle = try c.decodeIfPresent(Bool.self, forKey: .statusBarClickToToggle) ?? false
+        exclusionRulesEnabled = try c.decodeIfPresent(Bool.self, forKey: .exclusionRulesEnabled) ?? true
+        excludedApps = try c.decodeIfPresent([ExcludedApp].self, forKey: .excludedApps) ?? []
+    }
 }
 
 public final class PreferencesStore {

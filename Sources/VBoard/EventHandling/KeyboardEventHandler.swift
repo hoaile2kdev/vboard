@@ -14,6 +14,7 @@ final class KeyboardEventHandler: EventTapDelegate {
     private let injector = CharacterInjector()
 
     private(set) var isVietnameseEnabled: Bool = true
+    private var inputMethod: InputMethod = .telex
     private var exclusionRulesEnabled: Bool = true
     private var excludedBundleIds: Set<String> = []
     private var cachedFrontmostBundleId: String?
@@ -29,12 +30,18 @@ final class KeyboardEventHandler: EventTapDelegate {
     // MARK: - Configuration
 
     func applyPreferences(_ prefs: Preferences) {
+        let methodChanged = inputMethod != prefs.inputMethod
+        inputMethod = prefs.inputMethod
         isVietnameseEnabled = prefs.vietnameseEnabled
         engine.vLanguage = prefs.vietnameseEnabled ? 1 : 0
         engine.updateSettings(VNEngine.EngineSettings(
+            inputMethod: prefs.inputMethod,
             modernStyle: prefs.modernStyle,
             restoreIfWrongSpelling: prefs.restoreIfWrongSpelling
         ))
+        if methodChanged {
+            engine.reset()
+        }
         exclusionRulesEnabled = prefs.exclusionRulesEnabled
         excludedBundleIds = Set(prefs.excludedApps.map { $0.bundleIdentifier.lowercased() })
     }
@@ -204,8 +211,8 @@ final class KeyboardEventHandler: EventTapDelegate {
             return event
         }
 
-        // Telex keys (letters + [ ])
-        if VNEngine.isVietnameseSpecialKey(character: character) {
+        // Vietnamese input special keys (letters + [ ] for Telex, or letters + 0-9 for VNI)
+        if VNEngine.isVietnameseSpecialKey(character: character, inputMethod: inputMethod) {
             let result = engine.processKey(
                 character: character,
                 keyCode: keyCode,

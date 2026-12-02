@@ -85,8 +85,10 @@ public class VietnameseData {
     // MARK: - Processing Characters (from Engine.cpp)
     
     let processingChar: [[UInt16]] = [
-        // Telex
+        // Telex (0)
         [KEY_S, KEY_F, KEY_R, KEY_X, KEY_J, KEY_A, KEY_O, KEY_E, KEY_W, KEY_D, KEY_Z],
+        // VNI (1)
+        [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
     ]
     
     // MARK: - Break Codes

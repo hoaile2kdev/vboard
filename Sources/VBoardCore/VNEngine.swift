@@ -44,7 +44,7 @@ public class VNEngine {
     // MARK: - Settings (from Engine.h)
     
     public var vLanguage = 1              // 0: English, 1: Vietnamese
-    let vInputType = 0             // Telex only
+    public var vInputType = 0             // 0: Telex, 1: VNI
 
     let vCodeTable = 0             // Unicode only
     public var vCheckSpelling = 1         // 0: No, 1: Yes
@@ -595,7 +595,7 @@ public class VNEngine {
             insertKey(keyCode: keyCode, isCaps: isCaps)
             // insertKey's phonetic recheck ignores vowel clusters, so it would re-enable marks
             // after a circumflex undo ("queuee" + "s" → "queúe"). Keep the word literal.
-            if undoDisabledKey && [VietnameseData.KEY_A, VietnameseData.KEY_E, VietnameseData.KEY_O].contains(keyCode) {
+            if undoDisabledKey && ([VietnameseData.KEY_A, VietnameseData.KEY_E, VietnameseData.KEY_O].contains(keyCode) || (vInputType == 1 && keyCode == VietnameseData.KEY_6)) {
                 tempDisableKey = true
             }
             // NOTE: We do NOT remove modifier here because raw keystrokes should reflect
@@ -635,14 +635,14 @@ public class VNEngine {
             return
         }
         
-        // Handle [ key - standalone ơ
-        if keyCode == VietnameseData.KEY_LEFT_BRACKET {
+        // Handle [ key - standalone ơ (Telex only)
+        if vInputType == 0 && keyCode == VietnameseData.KEY_LEFT_BRACKET {
             checkForStandaloneChar(data: keyCode, isCaps: isCaps, keyWillReverse: VietnameseData.KEY_O)
             return
         }
         
-        // Handle ] key - standalone ư
-        if keyCode == VietnameseData.KEY_RIGHT_BRACKET {
+        // Handle ] key - standalone ư (Telex only)
+        if vInputType == 0 && keyCode == VietnameseData.KEY_RIGHT_BRACKET {
             checkForStandaloneChar(data: keyCode, isCaps: isCaps, keyWillReverse: VietnameseData.KEY_U)
             return
         }
@@ -716,7 +716,7 @@ public class VNEngine {
         // the LAST keystroke. Validating the whole raw buffer against that single type would
         // misjudge mixed sequences (e.g. a VNI "d9..." checked against Telex tables). Treat
         // the buffer as English only when it is impossible under BOTH interpretations.
-        let isDefinitelyNotVietnamese = rawInput.isDefinitelyNotVietnameseForRawInput(inputType: 0, customConsonants: customConsonantChars)
+        let isDefinitelyNotVietnamese = rawInput.isDefinitelyNotVietnameseForRawInput(inputType: vInputType, customConsonants: customConsonantChars)
         if isDefinitelyNotVietnamese {
             // ENHANCED LOGGING: Log full context when English pattern is detected
             // This helps debug buffer desync issues
@@ -1032,7 +1032,7 @@ public class VNEngine {
                 let isKeyW = isKeyW(keyCode: keyCode, inputType: vInputType)
                 
                 if isKeyDouble {
-                    insertAOE(keyCode: keyForAEO, isCaps: isCaps)
+                    insertAOE(keyCode: keyForAEO, isCaps: isCaps, rawKeyCode: keyCode)
                 } else if isKeyW {
                     // VNI special validation for key 7 and key 8:
                     // Key 7: horn (móc) for 'o' → 'ơ' and 'u' → 'ư'  
@@ -1074,7 +1074,7 @@ public class VNEngine {
                         }
                     }
                     if shouldProcess {
-                        insertW(keyCode: keyForAEO, isCaps: isCaps)
+                        insertW(keyCode: keyForAEO, isCaps: isCaps, rawKeyCode: keyCode)
                     } else {
                         // Not a valid VNI combination - will be handled in the outer "if !isChanged" block
                         isChanged = false
@@ -1114,7 +1114,7 @@ public class VNEngine {
                 
                 if hasValidVowel {
                     logCallback?("handleVowelKey: VNI fallback - applying horn/breve via insertW()")
-                    insertW(keyCode: VietnameseData.KEY_W, isCaps: isCaps)
+                    insertW(keyCode: VietnameseData.KEY_W, isCaps: isCaps, rawKeyCode: keyCode)
                     return
                 }
             }
@@ -1233,11 +1233,16 @@ public class VNEngine {
     /// - Simple Telex 1: w, a, e, o, s, f, r, x, j, z, d (NO [ ])
     /// - Simple Telex 2: w, a, e, o, s, f, r, x, j, z, d (NO [ ])
     /// - Adaptive: Telex keys ∪ VNI keys (letters s/f/r/x/j/w/z, [, ], double letters, and 0-9)
-    public static func isVietnameseSpecialKey(character: Character) -> Bool {
+    public static func isVietnameseSpecialKey(character: Character, inputMethod: InputMethod = .telex) -> Bool {
         if character.isLetter {
             return true
         }
-        return character == "[" || character == "]"
+        switch inputMethod {
+        case .telex:
+            return character == "[" || character == "]"
+        case .vni:
+            return character >= "0" && character <= "9"
+        }
     }
 
     public static func isWordBreak(character: Character) -> Bool {
@@ -1345,7 +1350,8 @@ public class VNEngine {
         hookState.newCharCount = hookState.backspaceCount
     }
     
-    private func insertAOE(keyCode: UInt16, isCaps: Bool) {
+    private func insertAOE(keyCode: UInt16, isCaps: Bool, rawKeyCode: UInt16? = nil) {
+        let stateKeyCode = rawKeyCode ?? keyCode
         findAndCalculateVowel()
 
         logCallback?("insertAOE: keyCode=\(keyCode), index=\(index)")
@@ -1374,7 +1380,7 @@ public class VNEngine {
             let vowelSequence = getCurrentVowelSequence()
             if !VowelSequenceValidator.isValid(vowelSequence) {
                 logCallback?("  → Invalid vowel sequence \(vowelSequence), inserting key normally instead of adding circumflex")
-                insertKey(keyCode: keyCode, isCaps: isCaps)
+                insertKey(keyCode: stateKeyCode, isCaps: isCaps)
                 return
             }
             
@@ -1420,7 +1426,7 @@ public class VNEngine {
                     
                     if !predictedSequence.isEmpty && !VowelSequenceValidator.isValid(predictedSequence) {
                         logCallback?("  → Post-transform vowel sequence \(predictedSequence) is invalid, inserting key normally")
-                        insertKey(keyCode: keyCode, isCaps: isCaps)
+                        insertKey(keyCode: stateKeyCode, isCaps: isCaps)
                         return
                     }
                     break
@@ -1520,9 +1526,9 @@ public class VNEngine {
                     
                     hookState.charData[Int(index) - 1 - i] = getCharacterCode(typingWord[i])
                     
-                    // Track modifier keystroke for restore functionality (aa→â, oo→ô, ee→ê)
+                    // Track modifier keystroke for restore functionality (aa→â, oo→ô, ee→ê, or VNI 6)
                     // Add to the ACTUAL modified vowel (index i), not the last entry
-                    insertStateAt(index: i, keyCode: keyCode, isCaps: isCaps)
+                    insertStateAt(index: i, keyCode: stateKeyCode, isCaps: isCaps)
                 }
                 break
             } else {
@@ -1558,7 +1564,8 @@ public class VNEngine {
         hookState.newCharCount = hookState.backspaceCount
     }
     
-    private func insertW(keyCode: UInt16, isCaps: Bool) {
+    private func insertW(keyCode: UInt16, isCaps: Bool, rawKeyCode: UInt16? = nil) {
+        let stateKeyCode = rawKeyCode ?? keyCode
         // Note: W restoration is tracked by hookState.code (vRestore/vWillProcess) and tempDisableKey
         
         findAndCalculateVowel()
@@ -1631,10 +1638,10 @@ public class VNEngine {
                     hookState.charData[Int(index) - 1 - i] = getCharacterCode(typingWord[i])
                 }
                 
-                // Track modifier keystroke for restore functionality (w→ư/ơ for multi-vowel)
+                // Track modifier keystroke for restore functionality (w→ư/ơ for multi-vowel, or VNI 7/8)
                 // Add to the FIRST modified vowel (vowelStartIndex), not the last entry
                 if hookState.code != UInt8(vDoNothing) {
-                    insertStateAt(index: vowelStartIndex, keyCode: keyCode, isCaps: isCaps)
+                    insertStateAt(index: vowelStartIndex, keyCode: stateKeyCode, isCaps: isCaps)
                 }
             }
             
@@ -1683,9 +1690,9 @@ public class VNEngine {
                     logCallback?("insertW: Added TONEW_MASK to typingWord[\(i)], now=\(String(format: "0x%X", typingWord[i]))")
                     hookState.charData[Int(index) - 1 - i] = getCharacterCode(typingWord[i])
                     
-                    // Track modifier keystroke for restore functionality (w→ư/ơ/ă for single vowel)
+                    // Track modifier keystroke for restore functionality (w→ư/ơ/ă for single vowel, or VNI 7/8)
                     // Add to the ACTUAL modified vowel (index i), not the last entry
-                    insertStateAt(index: i, keyCode: keyCode, isCaps: isCaps)
+                    insertStateAt(index: i, keyCode: stateKeyCode, isCaps: isCaps)
                 }
                 break
             } else {
@@ -3835,16 +3842,23 @@ extension VNEngine {
 
 public extension VNEngine {
     struct EngineSettings: Equatable, Sendable {
+        public var inputMethod: InputMethod = .telex
         public var modernStyle: Bool = true
         public var restoreIfWrongSpelling: Bool = true
 
-        public init(modernStyle: Bool = true, restoreIfWrongSpelling: Bool = true) {
+        public init(
+            inputMethod: InputMethod = .telex,
+            modernStyle: Bool = true,
+            restoreIfWrongSpelling: Bool = true
+        ) {
+            self.inputMethod = inputMethod
             self.modernStyle = modernStyle
             self.restoreIfWrongSpelling = restoreIfWrongSpelling
         }
     }
 
     func updateSettings(_ settings: EngineSettings) {
+        vInputType = settings.inputMethod == .vni ? 1 : 0
         vUseModernOrthography = settings.modernStyle ? 1 : 0
         vCheckSpelling = 1
         useSpellCheckingBefore = true

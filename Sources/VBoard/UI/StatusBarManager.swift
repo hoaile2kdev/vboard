@@ -55,7 +55,7 @@ final class StatusBarManager: NSObject, NSMenuDelegate {
         button.image = Self.makeBadgeIcon(letter: isVN ? "V" : "E", filled: isVN)
         button.imagePosition = .imageOnly
         button.toolTip = isVN
-            ? "VBoard: Tiếng Việt (Telex · Unicode) — \(preferences.toggleHotkey.displayString)"
+            ? "VBoard: Tiếng Việt (\(preferences.inputMethod.displayName) · Unicode) — \(preferences.toggleHotkey.displayString)"
             : "VBoard: Tiếng Anh — \(preferences.toggleHotkey.displayString)"
     }
 
@@ -105,13 +105,34 @@ final class StatusBarManager: NSObject, NSMenuDelegate {
         // Toggle Vietnamese
         let hotkeyText = preferences.toggleHotkey.isUnset ? "" : "  (\(preferences.toggleHotkey.displayString))"
         let toggleItem = NSMenuItem(
-            title: "Gõ Tiếng Việt — Telex · Unicode\(hotkeyText)",
+            title: "Gõ Tiếng Việt — \(preferences.inputMethod.displayName) · Unicode\(hotkeyText)",
             action: #selector(toggleVietnameseAction),
             keyEquivalent: ""
         )
         toggleItem.target = self
         toggleItem.state = preferences.vietnameseEnabled ? .on : .off
         menu.addItem(toggleItem)
+
+        menu.addItem(.separator())
+
+        // Input method selection (Telex / VNI)
+        let telexItem = NSMenuItem(
+            title: "Kiểu gõ: Telex",
+            action: #selector(selectTelexAction),
+            keyEquivalent: ""
+        )
+        telexItem.target = self
+        telexItem.state = preferences.inputMethod == .telex ? .on : .off
+        menu.addItem(telexItem)
+
+        let vniItem = NSMenuItem(
+            title: "Kiểu gõ: VNI",
+            action: #selector(selectVniAction),
+            keyEquivalent: ""
+        )
+        vniItem.target = self
+        vniItem.state = preferences.inputMethod == .vni ? .on : .off
+        menu.addItem(vniItem)
 
         menu.addItem(.separator())
 
@@ -214,6 +235,14 @@ final class StatusBarManager: NSObject, NSMenuDelegate {
 
     @objc private func requestAccessibilityAction() { onRequestAccessibility?() }
     @objc private func toggleVietnameseAction() { onToggleVietnamese?() }
+    @objc private func selectTelexAction() {
+        preferences.inputMethod = .telex
+        onPreferencesChanged?(preferences)
+    }
+    @objc private func selectVniAction() {
+        preferences.inputMethod = .vni
+        onPreferencesChanged?(preferences)
+    }
     @objc private func toggleExcludeCurrentAppAction() { onToggleExcludeFrontmostApp?() }
     @objc private func openExcludedAppsAction() { onOpenExcludedApps?() }
     @objc private func openHotkeyRecorderAction() { onOpenHotkeyRecorder?() }
